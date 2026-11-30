@@ -154,6 +154,20 @@ async def test_boundary_is_published_after_words_flushed_at_silence_start():
 
 
 @pytest.mark.asyncio
+async def test_silence_reset_uses_audio_time_even_if_the_last_word_ends_earlier():
+    processor = _boundary_processor()
+    await processor.transcription_queue.put(Silence(start=2.25, is_starting=True))
+    await processor.transcription_queue.put(Silence(
+        start=2.25, end=9.25, duration=7.0, has_ended=True,
+    ))
+    await processor.transcription_queue.put(SENTINEL)
+
+    await processor.transcription_processor()
+
+    assert processor.transcription.ended_silence == (7.0, 2.25)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("translate_on_complete", [False, True])
 async def test_translation_boundary_follows_words_flushed_at_silence_start(
     translate_on_complete,

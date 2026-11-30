@@ -36,7 +36,7 @@ PHRASES = {k.lower(): v for k, v in TERMS.items()}
 TERM_PATTERN = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(PHRASES, key=len, reverse=True))
                           + r")(?:s)?\b", re.I)
 MARKER = re.compile(r"[\[【［]\s*(7\d{3})\s*[\]】］]")
-CLAUSE = re.compile(r"[, ]+\b(?=(?:so|because|and then)\s)", re.I)
+CLAUSE = re.compile(r"[, ]+\b(?=(?:so|because|and then|due to|owing to|whereas|although|even though)\s)", re.I)
 COMPARISON = re.compile(
     r"\b(less|greater)\s+(?:than\s+or\s+equal\s+to|or\s+equal\s+to|equal\s+(?:to|than))"
     r"\s+(-?\d+(?:\.\d+)?|zero|one)\b", re.I)

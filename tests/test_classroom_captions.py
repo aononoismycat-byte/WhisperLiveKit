@@ -40,6 +40,20 @@ def test_spoken_inequality_keeps_its_direction_and_boundary():
                            "probability") == ["x≤ 0且 y≥ -2.5."]
 
 
+def test_long_causal_sentence_preserves_both_clauses():
+    class Model(ClassroomCaptions):
+        def __init__(self):
+            pass
+
+        def decode(self, texts):
+            assert texts == ["The instrument kept recording after the classroom emptied",
+                             "due to the delayed shutdown signal."]
+            return ["教室清空后仪器还在记录。", "因为关机信号有延迟。"]
+
+    source = "The instrument kept recording after the classroom emptied due to the delayed shutdown signal."
+    assert Model().translate([source], "general") == ["教室清空后仪器还在记录，因为关机信号有延迟。"]
+
+
 @pytest.mark.asyncio
 async def test_revised_english_is_retranslated_and_closed_lines_are_reused():
     class Model(ClassroomCaptions):

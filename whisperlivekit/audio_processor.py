@@ -681,9 +681,12 @@ class AudioProcessor:
                         asr_processing_logs += " + Silence starting"
                     if item.has_ended:
                         asr_processing_logs += f" + Silence of = {item.duration:.2f}s"
+                        # A decoder resetting after a long pause needs the sample
+                        # clock, including the gap between the last word and VAD.
+                        silence_start = item.start if item.start is not None else cumulative_pcm_duration_stream_time
                         cumulative_pcm_duration_stream_time += item.duration
                         current_audio_processed_upto = cumulative_pcm_duration_stream_time
-                        self.transcription.end_silence(item.duration, self.state.tokens[-1].end if self.state.tokens else 0)
+                        self.transcription.end_silence(item.duration, silence_start)
                         if self._is_pause_segmentation_boundary(item):
                             segmentation_silence = item
                     if self.state.tokens:
