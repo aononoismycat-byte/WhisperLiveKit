@@ -54,6 +54,19 @@ def test_long_causal_sentence_preserves_both_clauses():
     assert Model().translate([source], "general") == ["教室清空后仪器还在记录，因为关机信号有延迟。"]
 
 
+def test_coordinated_method_keeps_its_fold_count():
+    class Model(ClassroomCaptions):
+        def __init__(self):
+            pass
+
+        def decode(self, texts):
+            assert texts == ["We partitioned the entire collection into subsets"]
+            return ["我们将整个数据集划分为子集。"]
+
+    text = "We partitioned the entire collection into subsets and apply five-fold cross-validation."
+    assert Model().translate([text], "general") == ["我们将整个数据集划分为子集，采用五折交叉验证。"]
+
+
 @pytest.mark.asyncio
 async def test_revised_english_is_retranslated_and_closed_lines_are_reused():
     class Model(ClassroomCaptions):

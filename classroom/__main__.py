@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import sys
 import threading
 import time
 import urllib.error
@@ -32,6 +33,10 @@ def asr_path(download=False):
 
 
 def serve(port):
+    if sys.platform == "win32":
+        # CTranslate2's asynchronous CUDA allocator can abort on Windows.
+        os.environ.setdefault("CT2_CUDA_ALLOCATOR", "cub_caching")
+
     import uvicorn
     from fastapi import HTTPException, Request, WebSocket
     from fastapi.responses import FileResponse
@@ -43,6 +48,7 @@ def serve(port):
     from huggingface_hub import snapshot_download
     from .audio import list_devices, stream_input
     from .captions import ClassroomCaptions
+    from .lesson_api import install
 
     config = WhisperLiveKitConfig(
         lan="en", backend="faster-whisper", backend_policy="localagreement", caption_phrases=True,
@@ -53,6 +59,7 @@ def serve(port):
     app = create_app(config)
     snapshot = snapshot_download(MT_NAME, cache_dir=CACHE, local_files_only=True, allow_patterns=MT_FILES)
     app.state.classroom_captions = ClassroomCaptions(snapshot)
+    library = install(app, os.environ.get("CLASSROOM_LESSONS_DIR", ROOT / ".cache" / "lessons"), asr_path)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @app.get("/classroom-api/health")
@@ -67,8 +74,8 @@ def serve(port):
     async def exit_app(request: Request):
         if request.headers.get("origin") != str(request.base_url).rstrip("/"):
             raise HTTPException(403)
-        if any((getattr(c, "scope", None) or {}).get("type") == "websocket" for c in server.server_state.connections):
-            raise HTTPException(409, "请先结束正在收听的课程。")
+        if library.tasks or any((getattr(c, "scope", None) or {}).get("type") == "websocket" for c in server.server_state.connections):
+            raise HTTPException(409, "请先结束收听，并等待笔记整理完成。")
         server.should_exit = True
         return {"stopping": True}
 
@@ -82,7 +89,10 @@ def serve(port):
 
     app.mount("/classroom", StaticFiles(directory=Path(__file__).parent / "static", html=True))
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="info", access_log=False))
-    server.run()
+    try:
+        server.run()
+    finally:
+        library.close()
 
 
 def ready(base):

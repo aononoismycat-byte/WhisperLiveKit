@@ -60,6 +60,38 @@ input[type=checkbox] { accent-color: var(--green); }
 #empty { padding-top: 18px; }
 #history { list-style: none; padding: 0; }
 #history:empty { display: none; }
+.entries { display: grid; gap: 7px; margin-bottom: 24px; }
+.entries button { text-align: left; padding: 9px 13px; }
+.entries [aria-pressed="true"] { color: #fff; background: var(--ink); border-color: var(--ink); }
+aside > label { color: var(--muted); font-size: 13px; font-weight: 650; }
+.hint, #note-status { font-size: 14px; color: var(--muted); }
+#engine-info { margin: -8px 0 14px; }
+.check { display: block; margin: 2px 0 12px; }
+#drop-zone { border: 2px dashed #91b29d; background: #eff4ec; border-radius: 15px; text-align: center; padding: 36px 20px; margin: 20px 0 32px; }
+#drop-zone.over { background: #dfedda; border-color: var(--green); }
+#drop-zone button { margin-top: 15px; }
+#notebook { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 22px; }
+#notebook:not([hidden]) + #capture-history { margin-top: 30px; }
+#notebook h2 { font-size: 25px; overflow-wrap: anywhere; }
+#notes h3 { font-size: 17px; margin: 22px 0 7px; }
+#notes ul { padding-left: 21px; margin: 0; }
+#notes li { margin: 8px 0; }
+.claim { border: 0; border-radius: 2px; padding: 0; font-weight: 400; line-height: 1.65; text-align: left; }
+.claim:hover { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+a { color: var(--green); text-underline-offset: 3px; }
+#note-status { margin: 8px 0; }
+#player { width: 100%; margin: 10px 0; }
+.cite, .row-seek { font-size: 12px; padding: 1px 6px; margin-left: 6px; color: var(--green); }
+.flag { color: #875000; margin-left: 6px; font-size: 13px; }
+#source-detail { background: #eaf0e6; border-left: 3px solid var(--green); padding: 12px 15px; margin: 16px 0; overflow-wrap: anywhere; }
+#source-detail p + p { margin-top: 6px; }
+#transcript { margin-top: 18px; }
+summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+#review-rows { margin: 6px 0; padding: 0; list-style: none; }
+#review-rows li { padding: 11px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#review-rows li.selected { background: #e3efdf; }
+#review-rows .en { color: var(--muted); font-size: 14px; }
+#review-rows .row-seek { margin-left: 0; }
 #history li { display: grid; grid-template-columns: 64px minmax(0,1fr); padding: 13px 0; gap: 10px; border-bottom: 1px solid var(--line); }
 .stamp { color: var(--muted); padding-top: 5px; } .zh { font-size: 18px; line-height: 1.6; overflow-wrap: anywhere; }
 .original { font-size: 14px; color: var(--muted); margin-top: 3px; }

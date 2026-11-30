@@ -37,6 +37,11 @@ TERM_PATTERN = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(PHRASES
                           + r")(?:s)?\b", re.I)
 MARKER = re.compile(r"[\[【［]\s*(7\d{3})\s*[\]】］]")
 CLAUSE = re.compile(r"[, ]+\b(?=(?:so|because|and then|due to|owing to|whereas|although|even though)\s)", re.I)
+COORDINATE = re.compile(r"\s+\band\s+(?=(?:apply|evaluate|compare|compute|estimate|measure|report|test|train)\b)", re.I)
+FOLD_COUNT = dict(zip("one two three four five six seven eight nine ten".split(), "一二三四五六七八九十"))
+FOLD_METHOD = re.compile(
+    r"(?:(?:we\s+)?(?:apply|use|perform|run|conduct)\s+)?"
+    r"(?P<n>\d+|k|one|two|three|four|five|six|seven|eight|nine|ten)[- ]folds?\s+cross[- ]validation[.!]?", re.I)
 COMPARISON = re.compile(
     r"\b(less|greater)\s+(?:than\s+or\s+equal\s+to|or\s+equal\s+to|equal\s+(?:to|than))"
     r"\s+(-?\d+(?:\.\d+)?|zero|one)\b", re.I)
@@ -74,6 +79,7 @@ class ClassroomCaptions:
         precision = "int8_float16" if device == "cuda" else "int8"
         self.tokenizer = AutoTokenizer.from_pretrained(str(snapshot), src_lang="eng_Latn", local_files_only=True)
         self.engine = ctranslate2.Translator(str(WEIGHTS), device=device, compute_type=precision, intra_threads=4)
+        self.active_streams = 0
 
     def decode(self, texts):
         ids = self.tokenizer(texts)["input_ids"]
@@ -118,14 +124,19 @@ class ClassroomCaptions:
     def translate(self, texts, course):
         # Long spoken clauses can be silently skipped by the translation model.
         # Keep them in order while still sending one batch to the GPU.
-        groups = [CLAUSE.split(text) if len(text) >= 85 else [text] for text in texts]
+        groups = [[part for clause in (CLAUSE.split(text) if len(text) >= 85 else [text])
+                   for part in (COORDINATE.split(clause) if len(clause) >= 65 else [clause])] for text in texts]
         translations = {}
         pending = []
         for parts in groups:
             for part in parts:
                 if part in translations:
                     continue
-                if not any(char.isalnum() for char in part):
+                method = FOLD_METHOD.fullmatch(part.strip())
+                if method:
+                    count = method["n"].lower()
+                    translations[part] = ("采用" if method.start("n") else "") + FOLD_COUNT.get(count, count) + "折交叉验证。"
+                elif not any(char.isalnum() for char in part):
                     translations[part] = part
                 elif part.lower() in STANDALONE:
                     translations[part] = STANDALONE[part.lower()]
@@ -140,6 +151,14 @@ class ClassroomCaptions:
                          for i, part in enumerate(parts)) for parts in groups]
 
     async def stream(self, responses, course):
+        self.active_streams = getattr(self, "active_streams", 0) + 1
+        try:
+            async for snapshot in self.translated_stream(responses, course):
+                yield snapshot
+        finally:
+            self.active_streams -= 1
+
+    async def translated_stream(self, responses, course):
         cache = {}
         async for snapshot in responses:
             if snapshot.status == "error":

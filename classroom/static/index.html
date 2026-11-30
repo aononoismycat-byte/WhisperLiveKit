@@ -3,18 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>听课字幕</title>
+  <title>双语课堂笔记</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="soundmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>听课字幕</div>
+    <div class="brand"><span class="soundmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>双语课堂笔记</div>
     <span class="language">English <span>→</span> 简体中文</span>
   </header>
   <main>
     <aside>
-      <h2>收听设置</h2>
+      <nav class="entries" aria-label="课堂入口">
+        <button data-view="live" aria-pressed="true">开始听课</button>
+        <button data-view="audio" aria-pressed="false">导入录音</button>
+        <button data-view="text" aria-pressed="false">导入已有逐字稿</button>
+      </nav>
+      <label for="library">我的课堂</label>
+      <select id="library"><option value="">选择已保存的课堂</option></select>
+      <label for="engine">中文小结</label>
+      <select id="engine"><option value="local">本机 · Qwen3 8B</option><option value="gpt">GPT · 官方 API</option></select>
+      <p id="engine-info" class="hint" hidden>仅将生成笔记所需的文字发送至 OpenAI。API 单独计费。</p>
+      <label for="course">课程词表</label>
+      <select id="course"><option value="probability">概率与随机模型</option><option value="general">通用英语</option></select>
+      <div id="capture-settings">
       <fieldset id="settings">
         <legend>声音来源</legend>
         <div class="modes">
@@ -23,35 +35,60 @@
         </div>
         <div class="field"><label for="device">输入设备</label><button type="button" id="refresh" class="small">刷新</button></div>
         <select id="device" aria-label="输入设备"></select>
-        <label for="course">课程词表</label>
-        <select id="course"><option value="probability">概率与随机模型</option><option value="general">通用英语</option></select>
+        <label class="check"><input id="retain" type="checkbox"> 保留本节录音供回听</label>
       </fieldset>
       <div class="field level-label"><label for="level">输入音量</label></div>
       <meter id="level" min="0" max="1" value="0">0</meter>
       <div class="controls">
         <button id="start" class="primary" disabled>开始收听</button>
         <button id="pause" hidden>暂停</button>
+        <button id="checkpoint" hidden>总结到这里</button>
         <button id="stop" hidden>结束本节课</button>
       </div>
+      </div>
       <p id="notice" role="status"></p>
+      <button id="retry-save" class="small" hidden>重试保存课堂</button>
       <button type="button" id="exit" class="quit">退出本机服务</button>
     </aside>
     <section class="workspace">
+      <div id="capture">
       <div class="section-head"><h1>实时字幕</h1><div class="status"><span id="live-dot"></span><span id="status">准备中</span><time id="clock">00:00</time></div></div>
       <article class="caption" aria-live="off">
         <span class="caption-time" id="active-time"></span>
         <p id="active-zh">等待开始收听</p>
         <p id="active-en" lang="en" hidden></p>
       </article>
-      <div class="history-head">
-        <h2>课堂记录</h2>
-        <div class="history-tools">
-          <label><input type="checkbox" id="english"> 显示英文</label>
-          <button id="export" class="small" disabled>导出双语字幕</button>
-        </div>
       </div>
-      <p id="empty">已确认的字幕会按上课顺序出现在这里。</p>
-      <ol id="history"></ol>
+      <section id="importer" hidden>
+        <h1 id="import-title">导入录音</h1>
+        <div id="drop-zone">
+          <p id="file-formats"></p>
+          <p id="import-description" class="hint"></p>
+          <button type="button" class="primary" id="choose-file">选择文件</button>
+          <input id="lesson-file" type="file" hidden>
+        </div>
+      </section>
+      <section id="notebook" hidden>
+        <div class="section-head"><div><p id="provenance" class="hint"></p><h2 id="lesson-title"></h2></div>
+          <div class="history-tools"><a id="notes-export">导出中文笔记</a><a id="subs-export">导出双语稿</a></div>
+        </div>
+        <p id="note-status" role="status"></p><button id="retry-notes" class="small" hidden>重新整理</button>
+        <audio id="player" controls preload="metadata" hidden></audio>
+        <div id="notes"></div>
+        <div id="source-detail" tabindex="-1" hidden></div>
+        <details id="transcript"><summary>查看双语逐字稿</summary><ol id="review-rows"></ol></details>
+      </section>
+      <section id="capture-history">
+        <div class="history-head">
+          <h2>课堂记录</h2>
+          <div class="history-tools">
+            <label><input type="checkbox" id="english"> 显示英文</label>
+            <button id="export" class="small" disabled>导出双语字幕</button>
+          </div>
+        </div>
+        <p id="empty">已确认的字幕会按上课顺序出现在这里。</p>
+        <ol id="history"></ol>
+      </section>
     </section>
   </main>
 </body>

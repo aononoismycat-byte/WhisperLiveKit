@@ -1,3 +1,5 @@
+import {canStart, captureState, createLive, initNotebook} from "./notebook.js";
+
 const byId = id => document.getElementById(id);
 const settings = byId("settings"), device = byId("device"), history = byId("history");
 const wsUrl = path => (location.protocol === "https:" ? "wss://" : "ws://") + location.host + path;
@@ -7,7 +9,7 @@ const labels = {
 };
 let state = "loading", devices = [], microphones = [], session = null, previous = [], current = [];
 let partialEn = "", partialZh = "", captured = 0, lastCaptured = 0, desiredEnd = "ended";
-let lessonDate = new Date(), noticeIsError = false;
+let lessonDate = new Date(), noticeIsError = false, notebook = null;
 
 function notify(message = "", error = false) {
   byId("notice").textContent = message;
@@ -24,8 +26,10 @@ function setState(next) {
   byId("start").disabled = state === "loading" || !device.value;
   byId("start").textContent = next === "paused" ? "继续收听" : next === "ended" || next === "error" ? "开始新课" : "开始收听";
   byId("pause").hidden = next !== "recording";
+  byId("checkpoint").hidden = next !== "recording";
   byId("stop").hidden = !["recording", "paused"].includes(next);
   byId("exit").disabled = busy || next === "loading" || next === "paused";
+  captureState(next);
 }
 const mode = () => document.querySelector("input[name=mode]:checked").value;
 function pickDevices() {
@@ -101,6 +105,7 @@ function sendAudio(s, buffer) {
   if (session !== s || s.eof || s.asr?.readyState !== WebSocket.OPEN || !buffer.byteLength) return;
   if (s.asr.bufferedAmount > 960000) { fail(s, "本地服务接收音频过慢，已停止收音。"); return; }
   s.asr.send(buffer);
+  notebook?.audio(buffer);
   const pcm = new Int16Array(buffer);
   let sum = 0;
   for (const sample of pcm) sum += (sample / 32768) ** 2;
@@ -133,6 +138,7 @@ function finish(s, next) {
   clean(s);
   previous.push(...current);
   current = []; partialEn = ""; partialZh = ""; lastCaptured = captured;
+  if (notebook && next !== "paused") notebook.advance(previous, true);
   setState(next); render();
 }
 function fail(s, message) {
@@ -140,7 +146,7 @@ function fail(s, message) {
   notify(message, true); finish(s, "error");
 }
 function stop(next) {
-  if (state === "paused") { setState("ended"); render(); return; }
+  if (state === "paused") { notebook?.advance(previous, true); setState("ended"); render(); return; }
   if (state !== "recording" || !session) return;
   const s = session;
   desiredEnd = next; setState("draining");
@@ -195,7 +201,9 @@ async function startBrowserAudio(s) {
   if (session === s) beginRecording(s);
 }
 async function start() {
+  if (!canStart()) { notify("请等待当前课堂保存完成。"); return; }
   const resume = state === "paused";
+  if (!resume) notebook = null;
   const s = session = {eof: false, resume, base: resume ? lastCaptured : 0};
   desiredEnd = "ended"; notify(); setState("starting");
   try {
@@ -208,6 +216,7 @@ async function start() {
       s.stream = await navigator.mediaDevices.getDisplayMedia({video: true, audio: {suppressLocalAudioPlayback: false}, preferCurrentTab: false});
       if (!s.stream.getAudioTracks().length) throw new Error("请选择课程标签页，并勾选「共享标签页音频」。");
     }
+    if (!resume) notebook = await createLive();
     const query = new URLSearchParams({language: "en", course: byId("course").value});
     const asr = s.asr = new WebSocket(wsUrl("/asr?" + query));
     asr.onmessage = async event => {
@@ -225,6 +234,7 @@ async function start() {
             start: s.base + timeSeconds(x.start), end: s.base + timeSeconds(x.end),
             en: (x.text || "").trim(), zh: (x.translation || "").trim()
           }));
+          notebook?.advance(previous.concat(current));
           partialEn = msg.buffer_transcription || "";
           partialZh = msg.buffer_translation || "";
           if (msg.translation_error) notify("翻译暂时中断：" + msg.translation_error, true);
@@ -261,14 +271,21 @@ byId("refresh").onclick = refreshDevices;
 byId("start").onclick = start;
 byId("stop").onclick = () => stop("ended");
 byId("pause").onclick = () => stop("paused");
+byId("checkpoint").onclick = () => {
+  if (!notebook) return;
+  notebook.manual = true;
+  notebook.advance(previous.concat(current));
+  notify(notebook.manual ? "收到下一句完整原话后会生成小结。" : "正在后台整理刚才这段课。");
+};
 byId("exit").onclick = async () => {
   try {
     const result = await fetch("/classroom-api/exit", {method: "POST"});
-    if (!result.ok) throw new Error(result.status === 409 ? "请先结束正在收听的课程。" : "本机服务未响应。");
+    if (!result.ok) throw new Error(result.status === 409 ? "请先结束收听，并等待笔记整理完成。" : "本机服务未响应。");
     settings.disabled = true; byId("start").disabled = true; byId("exit").disabled = true;
     byId("status").textContent = "服务已退出";
     notify("可继续导出本页字幕。再次收听时双击启动脚本。");
   } catch (err) { notify(err.message, true); }
 };
 window.addEventListener("pagehide", () => { if (session) clean(session); });
+initNotebook(notify);
 refreshDevices();
