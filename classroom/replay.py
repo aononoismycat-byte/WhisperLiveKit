@@ -75,15 +75,29 @@ async def replay(args):
             raise RuntimeError("Session closed before delivering its final captions")
 
         receiver = asyncio.create_task(receive())
+        next_send = started
+        next_report = 60
         try:
             for block in audio_blocks(args.file, args.seconds):
-                audio_time += len(block) / 32000
+                duration = len(block) / 32000
+                audio_time += duration
                 if args.speed > 0:
-                    await asyncio.sleep(max(0, started + audio_time / args.speed - time.monotonic()))
+                    rate = args.speed
+                    if rate > 1:
+                        caption_end = seconds_in(rows[-1]["end"]) if rows else 0
+                        if audio_time - caption_end > 8:
+                            rate = 1
+                        next_send = max(next_send, time.monotonic()) + duration / rate
+                    else:
+                        next_send = started + audio_time / rate
+                    await asyncio.sleep(max(0, next_send - time.monotonic()))
                 if receiver.done():
                     await receiver
                     raise RuntimeError("Session ended before the input file")
                 await ws.send(block)
+                if audio_time >= next_report:
+                    print(f"已输入 {audio_time:.0f} 秒，已收到 {len(rows)} 段英文及译文。", flush=True)
+                    next_report += 60
             await ws.send(b"")
             await asyncio.wait_for(receiver, timeout=150)
         finally:
@@ -94,6 +108,8 @@ async def replay(args):
         raise RuntimeError("No translated captions were received")
     report = {"audio_seconds": round(audio_time, 2), "elapsed_seconds": round(time.monotonic()-started, 2),
               "speed": args.speed, "english_segments": len(rows), "translated_segments": len(translated)}
+    if args.speed > 1:
+        report["effective_speed"] = round(audio_time / (time.monotonic() - started), 2)
     if args.speed == 1:
         delays = sorted(max(0, revisions[i] - seconds_in(x["end"])) for i, x in translated)
         report.update(median_seconds=round(statistics.median(delays), 2),

@@ -26,6 +26,20 @@ def test_math_glossary_preserves_bounds_and_falls_back_when_marker_is_lost():
     assert model.seen[-1] == "A random variable is useful."
 
 
+def test_spoken_inequality_keeps_its_direction_and_boundary():
+    class Model(ClassroomCaptions):
+        def __init__(self):
+            pass
+
+        def translate_clauses(self, texts, course):
+            return [{"the modulus is always": "模总是", "x is": "x", "and y is": "且 y"}[t] for t in texts]
+
+    model = Model()
+    assert model.translate(["the modulus is always less equal than 1."], "probability") == ["模总是≤ 1."]
+    assert model.translate(["x is less than or equal to zero and y is greater or equal to -2.5."],
+                           "probability") == ["x≤ 0且 y≥ -2.5."]
+
+
 @pytest.mark.asyncio
 async def test_revised_english_is_retranslated_and_closed_lines_are_reused():
     class Model(ClassroomCaptions):

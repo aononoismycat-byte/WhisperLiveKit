@@ -37,6 +37,9 @@ TERM_PATTERN = re.compile(r"\b(" + "|".join(re.escape(k) for k in sorted(PHRASES
                           + r")(?:s)?\b", re.I)
 MARKER = re.compile(r"[\[【［]\s*(7\d{3})\s*[\]】］]")
 CLAUSE = re.compile(r"[, ]+\b(?=(?:so|because|and then)\s)", re.I)
+COMPARISON = re.compile(
+    r"\b(less|greater)\s+(?:than\s+or\s+equal\s+to|or\s+equal\s+to|equal\s+(?:to|than))"
+    r"\s+(-?\d+(?:\.\d+)?|zero|one)\b", re.I)
 STANDALONE = {"okay?": "对吧？", "okay.": "好。", "and vice versa.": "反之亦然。", "vice versa.": "反之亦然。"}
 
 
@@ -96,6 +99,22 @@ class ClassroomCaptions:
                 result[i] = MARKER.sub(lambda m: terms[m.group(1)], result[i])
         return result
 
+    def translate_comparison(self, text):
+        output = []
+        end = 0
+        for match in COMPARISON.finditer(text):
+            before = text[end:match.start()].strip()
+            if before:
+                output.append(self.translate_clauses([before], "probability")[0].rstrip("。，,."))
+            sign = "≤" if match[1].lower() == "less" else "≥"
+            number = {"one": "1", "zero": "0"}.get(match[2].lower(), match[2])
+            output.append(sign + " " + number)
+            end = match.end()
+        after = text[end:].strip()
+        if any(c.isalnum() for c in after):
+            after = self.translate_clauses([after], "probability")[0]
+        return "".join(output) + after
+
     def translate(self, texts, course):
         # Long spoken clauses can be silently skipped by the translation model.
         # Keep them in order while still sending one batch to the GPU.
@@ -110,6 +129,8 @@ class ClassroomCaptions:
                     translations[part] = part
                 elif part.lower() in STANDALONE:
                     translations[part] = STANDALONE[part.lower()]
+                elif course == "probability" and COMPARISON.search(part):
+                    translations[part] = self.translate_comparison(part)
                 else:
                     translations[part] = None
                     pending.append(part)
