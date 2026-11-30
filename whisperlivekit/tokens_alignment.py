@@ -44,6 +44,7 @@ class TokensAlignment:
     ) -> None:
         self.state = state
         self.diarization = args.diarization
+        self.caption_phrases = getattr(args, "caption_phrases", False)
 
         self.all_tokens: List[ASRToken] = []
         self.all_diarization_segments: List[SpeakerSegment] = []
@@ -460,6 +461,12 @@ class TokensAlignment:
                         ))
                 else:
                     self.current_line_tokens.append(token)
+                    if self.caption_phrases:
+                        duration = token.end - self.current_line_tokens[0].start
+                        word = token.text.rstrip()
+                        if word.endswith((".", "!", "?")) or (duration >= 5 and word.endswith(",")) or duration >= 14:
+                            self.validated_segments.append(Segment.from_tokens(self.current_line_tokens))
+                            self.current_line_tokens = []
 
             segments = list(self.validated_segments)
             if self.current_line_tokens:

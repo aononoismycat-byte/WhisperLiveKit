@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>听课字幕</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="soundmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>听课字幕</div>
+    <span class="language">English <span>→</span> 简体中文</span>
+  </header>
+  <main>
+    <aside>
+      <h2>收听设置</h2>
+      <fieldset id="settings">
+        <legend>声音来源</legend>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="mic" checked><span>教室麦克风</span></label>
+          <label><input type="radio" name="mode" value="playback"><span>网课声音</span></label>
+        </div>
+        <div class="field"><label for="device">输入设备</label><button type="button" id="refresh" class="small">刷新</button></div>
+        <select id="device" aria-label="输入设备"></select>
+        <label for="course">课程词表</label>
+        <select id="course"><option value="probability">概率与随机模型</option><option value="general">通用英语</option></select>
+      </fieldset>
+      <div class="field level-label"><label for="level">输入音量</label></div>
+      <meter id="level" min="0" max="1" value="0">0</meter>
+      <div class="controls">
+        <button id="start" class="primary" disabled>开始收听</button>
+        <button id="pause" hidden>暂停</button>
+        <button id="stop" hidden>结束本节课</button>
+      </div>
+      <p id="notice" role="status"></p>
+      <button type="button" id="exit" class="quit">退出本机服务</button>
+    </aside>
+    <section class="workspace">
+      <div class="section-head"><h1>实时字幕</h1><div class="status"><span id="live-dot"></span><span id="status">准备中</span><time id="clock">00:00</time></div></div>
+      <article class="caption" aria-live="off">
+        <span class="caption-time" id="active-time"></span>
+        <p id="active-zh">等待开始收听</p>
+        <p id="active-en" lang="en" hidden></p>
+      </article>
+      <div class="history-head">
+        <h2>课堂记录</h2>
+        <div class="history-tools">
+          <label><input type="checkbox" id="english"> 显示英文</label>
+          <button id="export" class="small" disabled>导出双语字幕</button>
+        </div>
+      </div>
+      <p id="empty">已确认的字幕会按上课顺序出现在这里。</p>
+      <ol id="history"></ol>
+    </section>
+  </main>
+</body>
+</html>

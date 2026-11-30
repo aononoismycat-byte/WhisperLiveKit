@@ -3,6 +3,8 @@
 </p>
 <p align="center"><b>WLK: Ultra-low-latency, self-hosted speech-to-text pipeline</b></p>
 
+Windows 英文课堂实时中文字幕的安装、使用和课程回放说明见 [听课字幕](CLASSROOM.md)。
+
 
 <p align="center">
 <img src="https://raw.githubusercontent.com/QuentinFuxa/WhisperLiveKit/refs/heads/main/demo.png" alt="WhisperLiveKit Demo" width="730">

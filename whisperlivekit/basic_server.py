@@ -119,6 +119,8 @@ async def websocket_endpoint(websocket: WebSocket):
     mode = websocket.query_params.get("mode", "full")
     session_target_language = websocket.query_params.get("target_language", None)
     session_context = websocket.query_params.get("context", None)
+    classroom = getattr(getattr(getattr(websocket, "app", None), "state", None), "classroom_captions", None)
+    course = websocket.query_params.get("course", "general")
 
     try:
         audio_processor = AudioProcessor(
@@ -165,6 +167,8 @@ async def websocket_endpoint(websocket: WebSocket):
             ),
         })
         results_generator = await audio_processor.create_tasks()
+        if classroom:
+            results_generator = classroom.stream(results_generator, course)
         websocket_task = asyncio.create_task(
             handle_websocket_results(websocket, results_generator, diff_tracker)
         )
